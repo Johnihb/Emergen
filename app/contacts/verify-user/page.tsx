@@ -4,21 +4,24 @@ import { userStatus } from '@/lib/user';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import React from 'react'
+import AppShell from '@/components/emergen/app-shell';
 
-const page = async() => {
-  const Session = await auth.api.getSession({
+const page = async () => {
+  const session = await auth.api.getSession({
     headers: await headers()
   })
-  
-    
-    if(!Session){
-      return redirect('/')
-    }
-    const user = await userStatus();
-    const phoneNumber = user?.phoneNumber || '';  
-    
-    return (
-      <VerifyCode phoneNumber={phoneNumber}/>
+
+  if (!session) {
+    return redirect('/')
+  }
+
+  const user = await userStatus();
+  const phoneNumber = user?.phoneNumber || '';
+
+  return (
+    <AppShell session={session}>
+      <VerifyCode phoneNumber={phoneNumber} />
+    </AppShell>
   )
 }
 

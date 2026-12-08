@@ -1,362 +1,487 @@
 'use client'
-import { Button } from '@/components/ui/button';
-import React, { ChangeEvent, useState, useEffect } from 'react';
-import { Plus, Trash2, Send, CheckCircle2, Phone, Loader2 } from 'lucide-react';
-import { deleteNumber } from '@/lib/user';
+
+import React, { useState } from 'react'
+import {
+  Check,
+  Loader2,
+  Plus,
+  ShieldCheck,
+  Trash2,
+  UserPlus,
+} from 'lucide-react'
+import { deleteNumber } from '@/lib/user'
 
 interface CloseOnePhoneNumber {
-  id: string;
-  phoneNumber: string;
-  name: string;
-  isVerified: boolean;
-  userId: string;
-  createdAt: Date;
-  updatedAt: Date;
+  id: string
+  phoneNumber: string
+  name: string
+  isVerified: boolean
+  userId: string
+  createdAt: Date
+  updatedAt: Date
 }
 
 interface UserCloseOneData {
-  id: string;
-  closeOnePhoneNumbers: CloseOnePhoneNumber[];
+  id: string
+  closeOnePhoneNumbers: CloseOnePhoneNumber[]
 }
 
 interface PageProps {
   initialData?: {
-    success: boolean;
-    count?: number;
-    userCloseOne?: UserCloseOneData;
-  };
+    success: boolean
+    count?: number
+    userCloseOne?: UserCloseOneData
+  }
 }
 
-const Page = ({ initialData }: PageProps) => {
+const MAX_CLOSE_ONES = 5
+
+function digitsOnly(value: string) {
+  return value.replace(/[^0-9]/g, '')
+}
+
+function isValidNumber(value: string) {
+  return value.length >= 10 && value.length <= 15
+}
+
+function initial(name: string) {
+  return name.trim().charAt(0).toUpperCase() || '?'
+}
+
+function withPlus(value: string) {
+  return value.startsWith('+') ? value : `+${value}`
+}
+
+function friendlyError(message?: string) {
+  if (!message) return 'Something went wrong. Please try again.'
+  if (message === 'Unauthorized') return 'That code is wrong or has expired. Send a new one.'
+  if (message === 'Already Verified') return 'That number is already confirmed.'
+  return message
+}
+
+export default function AddCloseOne({ initialData }: PageProps) {
   const [phoneNumbers, setPhoneNumbers] = useState<CloseOnePhoneNumber[]>(
-    initialData?.userCloseOne?.closeOnePhoneNumbers || []
-  );
-  const [phoneNumber, setPhoneNumber] = useState('');
-  const [name, setName] = useState('');
-  const [error, setError] = useState('');
-  const [showForm, setShowForm] = useState(false);
-  const [verify, setVerify] = useState('');
-  const [verifyingId, setVerifyingId] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
+    initialData?.userCloseOne?.closeOnePhoneNumbers ?? [],
+  )
+  const [name, setName] = useState('')
+  const [phoneNumber, setPhoneNumber] = useState('')
+  const [verify, setVerify] = useState('')
+  const [verifyingId, setVerifyingId] = useState<string | null>(null)
+  const [removingId, setRemovingId] = useState<string | null>(null)
+  const [loading, setLoading] = useState(false)
+  const [resendingId, setResendingId] = useState<string | null>(null)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
 
-  const maxPhoneNumbers = 5;
-  const currentCount = initialData?.count || phoneNumbers.length;
-  const canAddMore = currentCount < maxPhoneNumbers;
+  const count = phoneNumbers.length
+  const verifiedCount = phoneNumbers.filter((person) => person.isVerified).length
+  const canAddMore = count < MAX_CLOSE_ONES
+  const numberValid = isValidNumber(phoneNumber)
+  const canSubmit = Boolean(name.trim()) && numberValid && !loading
 
-  useEffect(() => {
-    if (initialData?.userCloseOne?.closeOnePhoneNumbers) {
-      setPhoneNumbers(initialData.userCloseOne.closeOnePhoneNumbers);
-    }
-  }, [initialData]);
+  async function handleAdd(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
 
-  const handlePhoneChange = (e: ChangeEvent<HTMLInputElement>) => {
-    const value = e.target.value.replace(/[^0-9]/g, '');
-    setPhoneNumber(value);
-    setError('');
-    
-    if (value.length === 13) {
-      const validPhoneNumberRegex = /^\+\d{1,3}\d{9,14}$/;
-      const isValid = validPhoneNumberRegex.test('+' + value);
-      if (!isValid) {
-        setError('Invalid phone number format');
-      }
-    } 
-  };
-
-  const handleAddPhone = async (e: React.MouseEvent) => {
-    e.preventDefault();
-
-    const validPhoneNumberRegex = /^\+\d{1,3}\d{9,14}$/;
-    const isValid = validPhoneNumberRegex.test('+' + phoneNumber);
-    if (!isValid) {
-      setError('Invalid phone number format');
-      return;
+    if (!name.trim()) {
+      setError('Add a name so you know who you are texting.')
+      return
     }
 
-    setLoading(true);
+    if (!numberValid) {
+      setError('Enter a phone number with 10 to 15 digits, including the country code.')
+      return
+    }
+
+    setLoading(true)
+    setError('')
+    setNotice('')
+
     try {
       const response = await fetch('/api/send-sms-closeOne', {
         method: 'POST',
-        body: JSON.stringify({ to: phoneNumber, name }),
-        headers: {
-          'Content-Type': 'application/json'
-        }
-      });
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ to: phoneNumber, name: name.trim() }),
+      })
+
+      const data = await response.json().catch(() => null)
 
       if (!response.ok) {
-        setError('Failed to send verification code');
-        return;
+        setError(friendlyError(data?.message))
+        return
       }
 
-      const data = await response.json();
-      
-      // Add the new phone number to the list (unverified)
-      const newPhone: CloseOnePhoneNumber = {
-        id: data.id || Date.now().toString(),
-        phoneNumber: phoneNumber,
-        name: name,
-        isVerified: false,
-        userId: initialData?.userCloseOne?.id || '',
-        createdAt: new Date(),
-        updatedAt: new Date()
-      };
+      const existing = phoneNumbers.find((person) => person.phoneNumber === phoneNumber)
+      const targetId = existing?.id ?? `pending-${Date.now()}`
 
-      setPhoneNumbers([...phoneNumbers, newPhone]);
-      setVerifyingId(newPhone.id);
-      setShowForm(false);
-      setPhoneNumber('');
-      setName('');
-    } catch (err) {
-      setError('An error occurred');
+      if (!existing) {
+        setPhoneNumbers((current) => [
+          ...current,
+          {
+            id: targetId,
+            phoneNumber,
+            name: name.trim(),
+            isVerified: false,
+            userId: initialData?.userCloseOne?.id ?? '',
+            createdAt: new Date(),
+            updatedAt: new Date(),
+          },
+        ])
+      }
+
+      setVerifyingId(targetId)
+      setVerify('')
+      setPhoneNumber('')
+      setName('')
+      setNotice(`Code sent to +${phoneNumber}. Ask ${name.trim()} for it.`)
+    } catch {
+      setError('Could not send the code. Check your connection and try again.')
     } finally {
-      setLoading(false);
+      setLoading(false)
     }
-  };
-
-  const handleVerify = async (phoneId: string) => {
-    if (!verify) return;
-
-    setLoading(true);
-    const phone = phoneNumbers.find(p => p.id === phoneId);
-      if (!phone) {
-    setError('Phone number not found');
-    return;
   }
-   
-  setLoading(true);
+
+  async function handleVerify(phoneId: string) {
+    const person = phoneNumbers.find((entry) => entry.id === phoneId)
+    if (!person || verify.length !== 6) return
+
+    setLoading(true)
+    setError('')
+    setNotice('')
+
     try {
       const response = await fetch('/api/verify-closeOne', {
         method: 'POST',
-        body: JSON.stringify({ phoneNumber: phone?.phoneNumber, code: verify }),
-        headers: {
-          'Content-Type': 'application/json'
-        }
-      });
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phoneNumber: person.phoneNumber, code: verify }),
+      })
+
+      const data = await response.json().catch(() => null)
 
       if (!response.ok) {
-        setError('Invalid verification code');
-        return;
+        setError(friendlyError(data?.message))
+        return
       }
 
-      // Update the phone number to verified
-      setPhoneNumbers(phoneNumbers.map(p => 
-        p.id === phoneId ? { ...p, isVerified: true } : p
-      ));
-      setVerifyingId(null);
-      setVerify('');
-    } catch (err) {
-      setError('Verification failed');
+      setPhoneNumbers((current) =>
+        current.map((entry) => (entry.id === phoneId ? { ...entry, isVerified: true } : entry)),
+      )
+      setVerifyingId(null)
+      setVerify('')
+      setNotice(`${person.name}'s number is confirmed. They can receive alerts now.`)
+    } catch {
+      setError('Verification failed. Please try again.')
     } finally {
-      setLoading(false);
+      setLoading(false)
     }
-  };
+  }
 
-  const handleDelete = async (phoneNumber: string) => {
-    setLoading(true);
+  async function handleResend(person: CloseOnePhoneNumber) {
+    setResendingId(person.id)
+    setError('')
+    setNotice('')
+
     try {
-      await deleteNumber(phoneNumber);
+      const response = await fetch('/api/send-sms-closeOne', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ to: person.phoneNumber, name: person.name }),
+      })
 
-      setPhoneNumbers(phoneNumbers.filter(p => p.phoneNumber !== phoneNumber));
-      const phoneNumberId = phoneNumbers.find(phoneNum=>phoneNum.phoneNumber === phoneNumber )
-      if (verifyingId === phoneNumberId?.id) {
-        setVerifyingId(null);
-        setVerify('');
+      const data = await response.json().catch(() => null)
+
+      if (!response.ok) {
+        setError(friendlyError(data?.message))
+        return
       }
-    } catch (err) {
-      setError('An error occurred');
-    } finally {
-      setLoading(false);
-    }
-  };
 
-  
+      setNotice(`A new code is on its way to ${withPlus(person.phoneNumber)}.`)
+    } catch {
+      setError('Could not resend the code. Check your connection and try again.')
+    } finally {
+      setResendingId(null)
+    }
+  }
+
+  async function handleDelete(person: CloseOnePhoneNumber) {
+    setLoading(true)
+    setError('')
+    setNotice('')
+
+    try {
+      await deleteNumber(person.phoneNumber)
+      setPhoneNumbers((current) => current.filter((entry) => entry.phoneNumber !== person.phoneNumber))
+      setRemovingId(null)
+
+      if (verifyingId === person.id) {
+        setVerifyingId(null)
+        setVerify('')
+      }
+
+      setNotice(`${person.name} was removed from your circle.`)
+    } catch {
+      setError('Could not remove that number. Please try again.')
+    } finally {
+      setLoading(false)
+    }
+  }
 
   return (
-    <div className=" bg-gradient-to-br from-slate-50 to-slate-100 flex items-center justify-center p-4">
-      <div className="w-full max-w-md">
-        <div className="bg-white rounded-2xl shadow-lg p-8 space-y-6">
-          <div className="text-center space-y-2">
-            <div className="inline-flex items-center justify-center w-14 h-14 bg-slate-100 rounded-full mb-2">
-              <Phone className="w-7 h-7 text-slate-700" />
-            </div>
-            <h1 className="text-2xl font-semibold text-slate-800">Phone Verification</h1>
-            <p className="text-sm text-slate-500">
-              {currentCount} of {maxPhoneNumbers} phone numbers added
-            </p>
+    <div className="app-wrap">
+      <header className="app-page-head">
+        <div>
+          <p className="app-eyebrow">Your circle</p>
+          <h1 className="app-title">
+            The people who <em>get the message.</em>
+          </h1>
+          <p className="app-lede">
+            Add up to five close ones. Every number is confirmed by SMS before it can receive an
+            alert, so a typo never sends your location to a stranger.
+          </p>
+        </div>
+        <p className="contact-count" aria-label={`${count} of ${MAX_CLOSE_ONES} places used`}>
+          <strong>{count}</strong> of {MAX_CLOSE_ONES}
+        </p>
+      </header>
+
+      {(error || notice) && (
+        <div
+          className="app-feedback"
+          data-tone={error ? 'error' : 'success'}
+          role={error ? 'alert' : 'status'}
+        >
+          {error || notice}
+        </div>
+      )}
+
+      <div className="contact-layout">
+        <section className="app-panel" aria-labelledby="close-ones-title">
+          <div className="app-panel-head">
+            <h2 className="app-panel-title" id="close-ones-title">
+              Close ones
+            </h2>
+            <span className="contact-summary">
+              {verifiedCount} confirmed
+              {count - verifiedCount > 0 ? ` · ${count - verifiedCount} pending` : ''}
+            </span>
           </div>
 
-          {error && (
-            <div className="p-3 bg-red-50 border border-red-200 rounded-xl">
-              <p className="text-sm text-red-600">{error}</p>
-            </div>
-          )}
-
-          {/* Existing Phone Numbers */}
-          {phoneNumbers.length > 0 && (
-            <div className="space-y-3">
-              {phoneNumbers.map((phone) => (
-                <div key={phone.id} className="space-y-3">
-                  <div className="flex items-center justify-between p-4 bg-slate-50 rounded-xl border border-slate-200">
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 bg-white rounded-full flex items-center justify-center border border-slate-200">
-                        <Phone className="w-5 h-5 text-slate-700" />
-                      </div>
-                      <div>
-                        <p className="text-sm font-medium text-slate-800">{phone.name}</p>
-                        <p className="text-sm text-slate-500">{(phone.phoneNumber)}</p>
-                      </div>
+          {phoneNumbers.length > 0 ? (
+            <ul className="contact-list">
+              {phoneNumbers.map((person) => (
+                <li className="contact-row" key={person.id}>
+                  <div className="contact-main">
+                    <span className="app-person-avatar" aria-hidden="true">
+                      {initial(person.name)}
+                    </span>
+                    <div className="contact-identity">
+                      <p className="contact-name">{person.name}</p>
+                      <p className="contact-phone">{withPlus(person.phoneNumber)}</p>
                     </div>
-                    <div className="flex items-center gap-2">
-                      {phone.isVerified ? (
-                        <div className="flex items-center gap-1 text-green-600">
-                          <CheckCircle2 className="w-5 h-5" />
-                          <span className="text-xs font-medium">Verified</span>
-                        </div>
+
+                    <div className="contact-end">
+                      {person.isVerified ? (
+                        <span className="app-status" data-state="ok">
+                          Confirmed
+                        </span>
                       ) : (
-                        <button
-                          onClick={() => setVerifyingId(phone.id)}
-                          className="text-xs font-medium text-slate-600 hover:text-slate-800 px-3 py-1 bg-slate-200 hover:bg-slate-300 rounded-lg transition-colors duration-200"
-                        >
-                          Verify
-                        </button>
+                        <span className="app-status" data-state="pending">
+                          Pending
+                        </span>
                       )}
-                      <button
-                        onClick={() => handleDelete(phone.phoneNumber)}
-                        disabled={loading}
-                        className="p-2 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors duration-200 disabled:opacity-50"
-                        aria-label={`Delete ${phone.phoneNumber}`}
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
+
+                      <div className="contact-actions">
+                        {!person.isVerified && (
+                          <button
+                            className="app-button app-button--quiet app-button--small"
+                            type="button"
+                            onClick={() => {
+                              setVerifyingId(person.id)
+                              setVerify('')
+                              setError('')
+                              setNotice('')
+                            }}
+                          >
+                            Enter code
+                          </button>
+                        )}
+                        <button
+                          className="icon-button"
+                          type="button"
+                          onClick={() => setRemovingId(person.id)}
+                          aria-label={`Remove ${person.name}`}
+                        >
+                          <Trash2 size={16} aria-hidden="true" />
+                        </button>
+                      </div>
                     </div>
                   </div>
 
-                  {/* Verification Input */}
-                  {verifyingId === phone.id && !phone.isVerified && (
-                    <div className="space-y-3 animate-in fade-in slide-in-from-top-2 duration-300 ml-4">
-                      <div className="space-y-2">
-                        <label className="text-sm font-medium text-slate-700">Verification Code</label>
-                        <input
-                          type="text"
-                          value={verify}
-                          onChange={(e) => setVerify(e.target.value)}
-                          className="w-full px-4 py-3 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-slate-800 focus:border-transparent transition-all duration-200 text-center text-lg tracking-widest"
-                          placeholder="Enter code"
-                          maxLength={6}
-                        />
-                      </div>
-                      <div className="flex gap-2">
-                        <Button
-                          variant="outline"
-                          className="flex-1 rounded-xl"
-                          onClick={() => {
-                            setVerifyingId(null);
-                            setVerify('');
-                          }}
+                  {removingId === person.id && (
+                    <div className="contact-inline" role="group" aria-label={`Remove ${person.name}`}>
+                      <p>Remove {person.name} from your circle?</p>
+                      <div className="contact-inline-actions">
+                        <button
+                          className="app-button app-button--quiet app-button--small"
+                          type="button"
+                          onClick={() => setRemovingId(null)}
                         >
-                          Cancel
-                        </Button>
-                        <Button
-                          onClick={() => handleVerify(phone.id)}
-                          className="flex-1 bg-slate-800 hover:bg-slate-700 rounded-xl"
-                          disabled={!verify || loading}
+                          Keep
+                        </button>
+                        <button
+                          className="app-button app-button--sos app-button--small"
+                          type="button"
+                          onClick={() => handleDelete(person)}
+                          disabled={loading}
                         >
-                          {loading ? (
-                            <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                          ) : (
-                            <CheckCircle2 className="w-4 h-4 mr-2" />
-                          )}
-                          Verify
-                        </Button>
+                          {loading ? 'Removing…' : 'Remove'}
+                        </button>
                       </div>
                     </div>
                   )}
-                </div>
+
+                  {verifyingId === person.id && !person.isVerified && (
+                    <form
+                      className="contact-inline contact-inline--verify"
+                      onSubmit={(event) => {
+                        event.preventDefault()
+                        handleVerify(person.id)
+                      }}
+                    >
+                      <div className="contact-verify-copy">
+                        <label className="app-label" htmlFor={`code-${person.id}`}>
+                          Six-digit code
+                        </label>
+                        <p className="app-hint">
+                          Sent to {withPlus(person.phoneNumber)}. Ask {person.name} to read it out.
+                        </p>
+                      </div>
+                      <div className="contact-verify-row">
+                        <input
+                          className="app-input contact-code-input"
+                          id={`code-${person.id}`}
+                          inputMode="numeric"
+                          autoComplete="one-time-code"
+                          maxLength={6}
+                          placeholder="000000"
+                          value={verify}
+                          onChange={(event) => {
+                            setVerify(digitsOnly(event.target.value).slice(0, 6))
+                            setError('')
+                          }}
+                        />
+                        <button
+                          className="app-button app-button--small"
+                          type="submit"
+                          disabled={verify.length !== 6 || loading}
+                        >
+                          {loading ? <Loader2 className="spin" size={15} /> : <Check size={15} />}
+                          Confirm
+                        </button>
+                        <button
+                          className="app-text-link contact-resend"
+                          type="button"
+                          onClick={() => handleResend(person)}
+                          disabled={resendingId === person.id}
+                        >
+                          {resendingId === person.id ? 'Sending…' : 'Resend'}
+                        </button>
+                      </div>
+                    </form>
+                  )}
+                </li>
               ))}
-            </div>
-          )}
-
-          {/* Add New Phone Number */}
-          {!showForm && canAddMore && (
-            <button
-              onClick={() => setShowForm(true)}
-              className="w-full flex items-center justify-center gap-2 px-4 py-4 bg-slate-800 text-white rounded-xl hover:bg-slate-700 transition-all duration-200 shadow-sm hover:shadow-md"
-            >
-              <Plus className="w-5 h-5" />
-              <span className="font-medium">Add Phone Number</span>
-            </button>
-          )}
-
-          {!canAddMore && !showForm && (
-            <div className="text-center p-4 bg-slate-50 rounded-xl border border-slate-200">
-              <p className="text-sm text-slate-600">
-                Maximum phone numbers reached ({maxPhoneNumbers})
+            </ul>
+          ) : (
+            <div className="app-empty">
+              <h3 className="app-empty-title">Your circle is empty.</h3>
+              <p>
+                Start with one person who would pick up the phone at an odd hour. You can add the
+                rest later.
               </p>
             </div>
           )}
+        </section>
 
-          {showForm && (
-            <div className="space-y-4 animate-in fade-in slide-in-from-top-2 duration-300">
-              <div className="space-y-2">
-                <label className="text-sm font-medium text-slate-700" htmlFor="closeone-name">Name</label>
-                <input
-                  className="w-full px-4 py-3 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-slate-800 focus:border-transparent transition-all duration-200"
-                  value={name}
-                  id="closeone-name"
-                  onChange={(e) => setName(e.target.value)}
-                  type="text"
-                  placeholder="Enter name"
-                />
+        <aside className="contact-aside">
+          {canAddMore ? (
+            <section className="app-panel" aria-labelledby="add-title">
+              <div className="app-panel-head">
+                <h2 className="app-panel-title" id="add-title">
+                  Add a close one
+                </h2>
+                <UserPlus size={18} aria-hidden="true" />
               </div>
-
-              <div className="space-y-2">
-                <label className="text-sm font-medium text-slate-700">Phone Number</label>
-                <div className="relative">
-                  <span className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500">+</span>
+              <form className="contact-form" onSubmit={handleAdd}>
+                <div className="app-field">
+                  <label className="app-label" htmlFor="closeone-name">
+                    Their name
+                  </label>
                   <input
-                    className="w-full pl-8 pr-4 py-3 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-slate-800 focus:border-transparent transition-all duration-200"
-                    value={phoneNumber}
-                    onChange={handlePhoneChange}
+                    className="app-input"
+                    id="closeone-name"
                     type="text"
-                    placeholder="1234567890123"
-                    maxLength={13}
+                    autoComplete="name"
+                    placeholder="Maya"
+                    value={name}
+                    onChange={(event) => {
+                      setName(event.target.value)
+                      setError('')
+                    }}
                   />
                 </div>
-                <p className="text-xs text-slate-500">13 digits required</p>
-              </div>
 
-              <div className="flex gap-2">
-                <Button
-                  variant="outline"
-                  className="flex-1 rounded-xl"
-                  onClick={() => {
-                    setShowForm(false);
-                    setError('');
-                    setPhoneNumber('');
-                    setName('');
-                  }}
-                >
-                  Cancel
-                </Button>
-                <Button
-                  className="flex-1 bg-slate-800 hover:bg-slate-700 rounded-xl"
-                  disabled={phoneNumber.length !== 13 || !name || loading}
-                  onClick={handleAddPhone}
-                >
-                  {loading ? (
-                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                  ) : (
-                    <Send className="w-4 h-4 mr-2" />
-                  )}
-                  Send Code
-                </Button>
+                <div className="app-field">
+                  <label className="app-label" htmlFor="closeone-phone">
+                    Their phone number
+                  </label>
+                  <div className="phone-input">
+                    <span aria-hidden="true">+</span>
+                    <input
+                      className="app-input"
+                      id="closeone-phone"
+                      type="tel"
+                      inputMode="tel"
+                      autoComplete="tel"
+                      placeholder="977 98 0000 0000"
+                      value={phoneNumber}
+                      onChange={(event) => {
+                        setPhoneNumber(digitsOnly(event.target.value).slice(0, 15))
+                        setError('')
+                      }}
+                    />
+                  </div>
+                  <p className="app-hint">
+                    Include the country code. 10 to 15 digits, no spaces or dashes.
+                  </p>
+                </div>
+
+                <button className="app-button" type="submit" disabled={!canSubmit}>
+                  {loading ? <Loader2 className="spin" size={16} /> : <Plus size={16} />}
+                  {loading ? 'Sending code…' : 'Send confirmation code'}
+                </button>
+
+                <p className="app-hint">
+                  We text them a six-digit code. They only receive alerts after they confirm.
+                </p>
+              </form>
+            </section>
+          ) : (
+            <section className="app-panel">
+              <div className="app-panel-body contact-full">
+                <ShieldCheck size={20} aria-hidden="true" />
+                <h2 className="app-panel-title">Your circle is full.</h2>
+                <p className="app-hint">
+                  Five is the limit so an alert stays personal. Remove someone before adding another.
+                </p>
               </div>
-            </div>
+            </section>
           )}
-        </div>
+
+          <p className="contact-aside-note">
+            Alerts are sent by SMS. Your close ones do not need an account, an app, or a smartphone.
+          </p>
+        </aside>
       </div>
     </div>
-  );
-};
-
-export default Page;
+  )
+}
