@@ -53,13 +53,16 @@ export async function POST(request: NextRequest) {
       const [lat, lon] = userData.userLocation;
 
       const message = `Emergency Alert! ${session.user.name} needs urgent help. Their current location is at coordinates: Latitude ${lat}, Longitude ${lon}. Please check on them immediately. If this is a life-threatening emergency, contact local emergency services.`;
-    const phoneNumbers = userDataInDb?.closeOnePhoneNumbers.map((closeOne) => closeOne.phoneNumber)
+    const phoneNumbers = userDataInDb?.closeOnePhoneNumbers
+      .filter((closeOne) => closeOne.isVerified)
+      .map((closeOne) => closeOne.phoneNumber) ?? []
 
-    if(!phoneNumbers) {
-      return NextResponse.json({ message: "No phone numbers found" }, { status: 400 })
+    if(phoneNumbers.length === 0) {
+      return NextResponse.json({ message: "No verified close ones yet. Add and confirm a number first." }, { status: 400 })
     }
     
-      Promise.all(
+    try {
+      await Promise.all(
         phoneNumbers.map(number => {
           return twilioClient.messages.create({
             to: number,
@@ -68,14 +71,14 @@ export async function POST(request: NextRequest) {
           });
         })
       )
-    .then(messages => {
-      console.log('Messages sent!');
-    })
-    .catch(err => console.error(err));
+    } catch (error) {
+      console.error('Failed to send one or more alerts:', error)
+      return NextResponse.json({ message: "One or more alerts could not be sent. Please try again." }, { status: 502 })
+    }
 
 
 
-    return NextResponse.json({ message: "Hello World", userDataInDb, phoneNumbers });
+    return NextResponse.json({ message: "Alert sent", userDataInDb, phoneNumbers });
   } catch (error) {
     console.error('API Error:', error)
     return NextResponse.json({ error: "Internal Server Error" }, { status: 500 })

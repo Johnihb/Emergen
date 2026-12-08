@@ -1,65 +1,136 @@
-'use client'
+"use client";
 
-import { Button } from '@/components/ui/button'
-import useUserStore from '@/store/userStore'
-import { Mail } from 'lucide-react'
-import React from 'react'
+import Link from "next/link";
+import { useState } from "react";
+import useUserStore from "@/store/userStore";
 
-const SMSButton = () => {
+type SendState = "idle" | "locating" | "sending" | "sent" | "error";
 
-  const userLocation:[number, number] = useUserStore(state=>state.userLocation)
-  const userDestinationLocation:[number|null, number|null] = useUserStore(state=>state.userDestination)
-  let userData =userDestinationLocation[0] && userDestinationLocation[1] ? { userLocation, userDestinationLocation}: { userLocation }
+function getPosition(): Promise<GeolocationPosition> {
+  return new Promise((resolve, reject) => {
+    if (!navigator.geolocation) {
+      reject(new Error("Geolocation is not available in this browser."));
+      return;
+    }
 
+    navigator.geolocation.getCurrentPosition(resolve, reject, {
+      enableHighAccuracy: true,
+      timeout: 12000,
+      maximumAge: 30000,
+    });
+  });
+}
 
-  const handleClick=async(e:React.MouseEvent)=>{
+export default function SMSButton({ contactCount = 0 }: { contactCount?: number }) {
+  const storedLocation = useUserStore((state) => state.userLocation);
+  const setUserLocation = useUserStore((state) => state.setUserLocation);
+  const destination = useUserStore((state) => state.userDestination);
+
+  const [state, setState] = useState<SendState>("idle");
+  const [feedback, setFeedback] = useState("");
+
+  const busy = state === "locating" || state === "sending";
+
+  async function handleClick() {
+    if (busy || contactCount === 0) return;
+
+    setState("locating");
+    setFeedback("Finding your location…");
+
+    let userLocation: [number, number] = storedLocation;
+
     try {
-      const response = await fetch('/api/send-alert', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(userData)
-      })
-      
-      console.log('response' , response)
-      
-      // Check if response has content before trying to parse JSON
-      const contentType = response.headers.get('content-type')
-      console.log('Content-Type:', contentType)
-      
+      const position = await getPosition();
+      userLocation = [position.coords.latitude, position.coords.longitude];
+      setUserLocation(userLocation);
+    } catch {
+      setState("error");
+      setFeedback(
+        "We couldn't read your location. Turn on location access for this site and try again.",
+      );
+      return;
+    }
+
+    setState("sending");
+    setFeedback("Sending the alert…");
+
+    const payload =
+      destination[0] !== null && destination[1] !== null
+        ? { userLocation, userDestinationLocation: destination }
+        : { userLocation };
+
+    try {
+      const response = await fetch("/api/send-alert", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
       if (!response.ok) {
-        if (contentType && contentType.includes('application/json')) {
-          const errorData = await response.json()
-          console.error('API Error:', errorData)
-        } else {
-          const errorText = await response.text()
-          console.error('API Error (non-JSON):', errorText)
+        let message = "The alert could not be sent. Please try again.";
+        if (response.headers.get("content-type")?.includes("application/json")) {
+          const data = await response.json().catch(() => null);
+          if (data?.message) message = data.message;
         }
-        return
+        setState("error");
+        setFeedback(message);
+        return;
       }
-      
-      if (contentType && contentType.includes('application/json')) {
-        const data = await response.json()
-        console.log('Success:', data)
-      } else {
-        const text = await response.text()
-        console.log('Success (non-JSON):', text)
-      }
-    } catch (error) {
-      console.error('Fetch Error:', error)
+
+      const data = await response.json().catch(() => null);
+      const sentTo = Array.isArray(data?.phoneNumbers) ? data.phoneNumbers.length : contactCount;
+
+      setState("sent");
+      setFeedback(
+        `Alert sent to ${sentTo} ${sentTo === 1 ? "close one" : "close ones"}. Keep your phone with you.`,
+      );
+    } catch {
+      setState("error");
+      setFeedback("The alert could not be sent. Check your connection and try again.");
     }
   }
 
-  
-  return (
-    <>
-      <Button variant={'destructive'} onClick={handleClick} className='cursor-pointer hover:bg-red-700'>
-        <Mail className="h-4 w-4 mr-2"/>
-        Send SMS
-      </Button>
-    </>
-  )
-}
+  if (contactCount === 0) {
+    return (
+      <div className="app-alert-action">
+        <Link className="app-button app-button--signal" href="/contacts">
+          Add your first close one
+        </Link>
+        <p className="app-alert-note">
+          Alerts need at least one verified phone number. Set up your circle first.
+        </p>
+      </div>
+    );
+  }
 
-export default SMSButton
+  return (
+    <div className="app-alert-action">
+      <button
+        className="app-button app-button--sos"
+        type="button"
+        onClick={handleClick}
+        disabled={busy}
+        aria-describedby="alert-note"
+      >
+        {state === "locating"
+          ? "Finding your location…"
+          : state === "sending"
+            ? "Sending alert…"
+            : "Send my location"}
+      </button>
+
+      <p
+        className="app-alert-feedback"
+        data-tone={state === "sent" ? "success" : state === "error" ? "error" : state === "idle" ? undefined : "busy"}
+        aria-live="polite"
+      >
+        {feedback}
+      </p>
+
+      <p className="app-alert-note" id="alert-note">
+        Sends a real SMS with your current coordinates to {contactCount}{" "}
+        {contactCount === 1 ? "close one" : "close ones"}. Nothing is sent until you press this button.
+      </p>
+    </div>
+  );
+}

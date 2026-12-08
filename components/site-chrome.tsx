@@ -6,6 +6,22 @@ import Navbar from "./Navbar";
 
 type Session = ComponentProps<typeof Navbar>["session"];
 
+const bareRoutes = [
+  "/",
+  "/sign-in",
+  "/dashboard",
+  "/map",
+  "/contacts",
+  "/assistant",
+  "/settings",
+];
+
+function usesOwnChrome(pathname: string) {
+  return bareRoutes.some((route) =>
+    route === "/" ? pathname === "/" : pathname === route || pathname.startsWith(`${route}/`),
+  );
+}
+
 export default function SiteChrome({
   session,
   children,
@@ -14,7 +30,7 @@ export default function SiteChrome({
   children: ReactNode;
 }) {
   const pathname = usePathname();
-  const bare = pathname === "/" || pathname === "/sign-in";
+  const bare = usesOwnChrome(pathname);
 
   return (
     <>

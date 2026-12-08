@@ -1,23 +1,11 @@
-"use client";
-
-import {  motion } from "motion/react";
-import {
-  MapPin,
-  Shield,
-  Phone,
-  Navigation,
-  User,
-  Settings,
-  Activity,
-  Users,
-  CheckCircle,
-  AlertCircle,
-  Mail
-} from "lucide-react";
 import Link from "next/link";
-import { signOut } from "@/lib/action/auth-client";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  ArrowRight,
+  Check,
+  Map,
+  Settings,
+  Sparkles,
+} from "lucide-react";
 import SMSButton from "../smsButton";
 
 type CloseOne = {
@@ -39,238 +27,218 @@ interface DashboardContentProps {
   username: string;
 }
 
+function maskPhone(phone: string) {
+  if (phone.length < 6) return phone;
+  return `•••• ${phone.slice(-4)}`;
+}
+
+function initial(name: string) {
+  return name.trim().charAt(0).toUpperCase() || "?";
+}
+
 export default function DashboardContent({ user, closeOneData, username }: DashboardContentProps) {
-  
+  const closeOnes: CloseOne[] = closeOneData.userCloseOne?.closeOnePhoneNumbers ?? [];
+  const count = closeOnes.length;
+  const verifiedCount = closeOnes.filter((person) => person.isVerified).length;
+  const allVerified = count > 0 && verifiedCount === count;
+  const circleReady = Boolean(user.isVerified) && allVerified;
 
-  const stats = [
+  const tools = [
     {
-      title: "Emergency Contacts",
-      value: closeOneData.userCloseOne?.closeOnePhoneNumbers?.length || 0,
-      description: "Verified close ones",
-      icon: <Users className="h-4 w-4" />,
-      color: "text-blue-600"
-    },
-    {
-      title: "Phone Verified",
-      value: user.isVerified ? "Yes" : "No",
-      description: user.isVerified ? "Your number is verified" : "Verification needed",
-      icon: user.isVerified ? <CheckCircle className="h-4 w-4" /> : <AlertCircle className="h-4 w-4" />,
-      color: user.isVerified ? "text-green-600" : "text-orange-600"
-    },
-    {
-      title: "Account Status",
-      value: "Active",
-      description: "Your account is in good standing",
-      icon: <Shield className="h-4 w-4" />,
-      color: "text-green-600"
-    }
-  ];
-
-  const quickActions = [
-    {
-      title: "View Map",
-      description: "Navigate and track locations",
-      icon: <MapPin className="h-5 w-5" />,
+      title: "Find a hospital or pharmacy",
+      note: "Open the map to nearby emergency services.",
       href: "/map",
-      color: "bg-blue-500 hover:bg-blue-600"
-
+      icon: Map,
     },
     {
-      title: "Emergency Contacts",
-      description: "Manage your close ones",
-      icon: <Phone className="h-5 w-5" />,
-      href: "/contacts",
-      color: "bg-green-500 hover:bg-green-600"
-    },
-    {
-      title: "AI Assistant",
-      description: "Get help from our AI",
-      icon: <User className="h-5 w-5" />,
+      title: "Talk it through",
+      note: "Ask the voice assistant for calm, practical help.",
       href: "/assistant",
-      color: "bg-purple-500 hover:bg-purple-600"
+      icon: Sparkles,
     },
     {
-      title: "Settings",
-      description: "Account preferences",
-      icon: <Settings className="h-5 w-5" />,
+      title: "Account and privacy",
+      note: "Update your phone number and profile.",
       href: "/settings",
-      color:"bg-black hover:bg-gray-600"
-    }
+      icon: Settings,
+    },
   ];
 
   return (
-    <div className="min-h-screen bg-background">
-      {/* Header */}
-      <header className="border-b bg-card">
-        <div className="mx-auto max-w-7xl px-4 py-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <h1 className="text-2xl font-bold text-card-foreground">
-                Welcome back, {username || "User"}!
-              </h1>
-              <p className="text-muted-foreground">
-                Here&apos;s what&apos;s happening with your safety dashboard
-              </p>
-            </div>
-            <div className="flex items-center gap-4">
-              <SMSButton />
-            </div>
-          </div>
+    <div className="app-wrap">
+      <header className="app-page-head">
+        <div>
+          <p className="app-eyebrow">Overview</p>
+          <h1 className="app-title">
+            Welcome back, <em>{username || "there"}.</em>
+          </h1>
+          <p className="app-lede">
+            This is your safety page. Check that your circle is ready, then get on with your day.
+          </p>
+        </div>
+        <div className="app-head-actions">
+          <span className="app-status" data-state={circleReady ? "ok" : "pending"}>
+            {circleReady ? "Circle ready" : "Circle needs attention"}
+          </span>
         </div>
       </header>
 
-      <div className="mx-auto max-w-7xl px-4 py-8">
-        {/* Stats Cards */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6 }}
-          className="mb-8 grid gap-6 md:grid-cols-3"
-        >
-          {stats.map((stat, index) => (
-            <Card key={index}>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">
-                  {stat.title}
-                </CardTitle>
-                <div className={stat.color}>
-                  {stat.icon}
-                </div>
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold">{stat.value}</div>
-                <p className="text-xs text-muted-foreground">
-                  {stat.description}
-                </p>
-              </CardContent>
-            </Card>
-          ))}
-        </motion.div>
+      {!user.isVerified && (
+        <div className="app-banner" role="status">
+          <span>
+            <strong>Verify your phone number.</strong> Close ones need a number to call you back.
+          </span>
+          <Link href="/contacts">Verify now</Link>
+        </div>
+      )}
 
-        {/* Quick Actions */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6, delay: 0.2 }}
-          className="mb-8"
-        >
-          <h2 className="text-xl font-semibold text-card-foreground mb-4">
-            Quick Actions
+      <section className="app-alert-card" id="alert" aria-labelledby="alert-title">
+        <div>
+          <p className="app-eyebrow">If something happens</p>
+          <h2 id="alert-title">
+            Send your location to <em>your circle.</em>
           </h2>
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-            {quickActions.map((action, index) => (
-              <Link key={index} href={action.href}>
-                <Card className="cursor-pointer transition-all hover:shadow-md">
-                  <CardContent className="p-6">
-                    <div className={`mb-4 inline-flex h-10 w-10 items-center justify-center rounded-lg text-white ${action.color}`}>
-                      {action.icon}
-                    </div>
-                    <h3 className="font-medium text-card-foreground">
-                      {action.title}
-                    </h3>
-                    <p className="text-sm text-muted-foreground">
-                      {action.description}
-                    </p>
-                  </CardContent>
-                </Card>
-              </Link>
-            ))}
+          <p>
+            One tap texts your current coordinates to your verified close ones. They don&apos;t need
+            the app, an account, or a smartphone.
+          </p>
+        </div>
+        <SMSButton contactCount={verifiedCount} />
+      </section>
+
+      <div className="app-columns">
+        <section className="app-panel" aria-labelledby="circle-title">
+          <div className="app-panel-head">
+            <h2 className="app-panel-title" id="circle-title">
+              Your circle
+            </h2>
+            <Link className="app-text-link" href="/contacts">
+              Manage
+            </Link>
           </div>
-        </motion.div>
 
-        {/* Recent Activity */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6, delay: 0.4 }}
-          className="mb-8"
-        >
-          <h2 className="text-xl font-semibold text-card-foreground mb-4">
-            Recent Activity
-          </h2>
-          <Card>
-            <CardContent className="p-6">
-              <div className="space-y-4">
-                {closeOneData.userCloseOne?.closeOnePhoneNumbers && closeOneData.userCloseOne.closeOnePhoneNumbers.length > 0 ? (
-                  closeOneData.userCloseOne.closeOnePhoneNumbers.slice(0, 3).map((contact: CloseOne, index: number) => (
-                    <div key={index} className="flex items-center gap-4">
-                      <div className="flex h-8 w-8 items-center justify-center rounded-full bg-green-100 text-green-600 dark:bg-green-900 dark:text-green-400">
-                        <Users className="h-4 w-4" />
-                      </div>
-                      <div className="flex-1">
-                        <p className="text-sm font-medium text-card-foreground">
-                          Added emergency contact: {contact.name}
-                        </p>
-                        <p className="text-xs text-muted-foreground">
-                          {new Date(contact.createdAt).toLocaleDateString()}
-                        </p>
-                      </div>
-                      <div className="flex items-center gap-1">
-                        {contact.isVerified ? (
-                          <CheckCircle className="h-4 w-4 text-green-600" />
-                        ) : (
-                          <AlertCircle className="h-4 w-4 text-orange-600" />
-                        )}
-                        <span className="text-xs text-muted-foreground">
-                          {contact.isVerified ? "Verified" : "Pending"}
-                        </span>
-                      </div>
-                    </div>
-                  ))
-                ) : (
-                  <div className="text-center py-8">
-                    <Activity className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-                    <h3 className="text-lg font-medium text-card-foreground mb-2">
-                      No recent activity
-                    </h3>
-                    <p className="text-muted-foreground mb-4">
-                      Start by adding your emergency contacts and exploring the map features.
-                    </p>
-                    <Link href="/contacts">
-                      <Button>Add Emergency Contact</Button>
-                    </Link>
+          {count > 0 ? (
+            <div>
+              {closeOnes.map((person) => (
+                <div className="app-person" key={person.id}>
+                  <span className="app-person-avatar" aria-hidden="true">
+                    {initial(person.name)}
+                  </span>
+                  <div className="app-person-copy">
+                    <p className="app-person-name">{person.name}</p>
+                    <p className="app-person-meta">{maskPhone(person.phoneNumber)}</p>
                   </div>
-                )}
-              </div>
-            </CardContent>
-          </Card>
-        </motion.div>
+                  <span className="app-status" data-state={person.isVerified ? "ok" : "pending"}>
+                    {person.isVerified ? "Verified" : "Pending"}
+                  </span>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="app-empty">
+              <h3 className="app-empty-title">No one in your circle yet.</h3>
+              <p>
+                Add up to five people you trust. They&apos;ll get an SMS with your location if you
+                send an alert.
+              </p>
+              <Link className="app-button" href="/contacts">
+                Add a close one
+              </Link>
+            </div>
+          )}
 
-        {/* Safety Tips */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6, delay: 0.6 }}
-        >
-          <h2 className="text-xl font-semibold text-card-foreground mb-4">
-            Safety Tips
-          </h2>
-          <div className="grid gap-4 md:grid-cols-2">
-            <Card>
-              <CardContent className="p-6">
-                <Shield className="h-8 w-8 text-blue-600 mb-4" />
-                <h3 className="font-medium text-card-foreground mb-2">
-                  Keep Contacts Updated
-                </h3>
-                <p className="text-sm text-muted-foreground">
-                  Regularly verify and update your emergency contacts to ensure they&apos;re reachable when needed.
-                </p>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardContent className="p-6">
-                <Navigation className="h-8 w-8 text-green-600 mb-4" />
-                <h3 className="font-medium text-card-foreground mb-2">
-                  Share Your Location
-                </h3>
-                <p className="text-sm text-muted-foreground">
-                  Use the map feature to share your real-time location with trusted contacts during travel.
-                </p>
-              </CardContent>
-            </Card>
+          {count > 0 && verifiedCount < count && (
+            <div className="app-panel-body" style={{ paddingTop: 14 }}>
+              <p className="app-hint">
+                {count - verifiedCount} {count - verifiedCount === 1 ? "person hasn't" : "people haven't"}{" "}
+                confirmed their number yet. They won&apos;t receive alerts until they do.
+              </p>
+            </div>
+          )}
+        </section>
+
+        <section className="app-panel" aria-labelledby="ready-title">
+          <div className="app-panel-head">
+            <h2 className="app-panel-title" id="ready-title">
+              Before you need it
+            </h2>
           </div>
-        </motion.div>
+          <ul className="app-checklist">
+            <li className="app-check" data-done={Boolean(user.isVerified)}>
+              <span className="app-check-mark" aria-hidden="true">
+                <Check size={13} strokeWidth={3} />
+              </span>
+              <div className="app-check-copy">
+                <p className="app-check-title">Your phone is verified</p>
+                <p className="app-check-note">
+                  {user.isVerified
+                    ? "Close ones can reach you back on this number."
+                    : "Verify your number so people can return your call."}
+                </p>
+              </div>
+            </li>
+            <li className="app-check" data-done={count > 0}>
+              <span className="app-check-mark" aria-hidden="true">
+                <Check size={13} strokeWidth={3} />
+              </span>
+              <div className="app-check-copy">
+                <p className="app-check-title">At least one close one</p>
+                <p className="app-check-note">
+                  {count > 0
+                    ? `${count} of 5 places used.`
+                    : "Add someone who can check on you."}
+                </p>
+              </div>
+            </li>
+            <li className="app-check" data-done={allVerified}>
+              <span className="app-check-mark" aria-hidden="true">
+                <Check size={13} strokeWidth={3} />
+              </span>
+              <div className="app-check-copy">
+                <p className="app-check-title">Every number confirmed</p>
+                <p className="app-check-note">
+                  {allVerified
+                    ? "Everyone in your circle can receive an alert."
+                    : "Alerts only reach confirmed numbers."}
+                </p>
+              </div>
+            </li>
+          </ul>
+        </section>
       </div>
+
+      <section className="app-section" aria-labelledby="tools-title">
+        <div className="app-section-head">
+          <h2 className="app-section-title" id="tools-title">
+            Tools
+          </h2>
+          <p className="app-section-note">Everything else, kept out of the way.</p>
+        </div>
+        <div className="app-tools">
+          {tools.map((tool) => {
+            const Icon = tool.icon;
+            return (
+              <Link className="app-tool" href={tool.href} key={tool.href}>
+                <span className="app-tool-icon" aria-hidden="true">
+                  <Icon />
+                </span>
+                <span className="app-tool-copy">
+                  <span className="app-tool-title">{tool.title}</span>
+                  <span className="app-tool-note">{tool.note}</span>
+                </span>
+                <ArrowRight className="app-tool-arrow" size={17} aria-hidden="true" />
+              </Link>
+            );
+          })}
+        </div>
+      </section>
+
+      <footer className="app-foot">
+        <span>
+          Emergen sends SMS using the coordinates from your device at the moment you send an alert.
+        </span>
+        <Link href="/terms&condition">Terms &amp; privacy</Link>
+      </footer>
     </div>
   );
 }

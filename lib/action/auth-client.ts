@@ -26,3 +26,10 @@ export const signOut = async ()=>{
 
 }
 
+export const signOutAndRedirect = async ()=>{
+  await auth.api.signOut({
+    headers:await headers()
+  });
+  redirect('/');
+}
+
