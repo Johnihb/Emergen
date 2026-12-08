@@ -3,7 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
-import Navbar from '@/components/Navbar';
+import SiteChrome from "@/components/site-chrome";
 
 
 
@@ -20,10 +20,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "Emergen",
-  description: "A friend in emergency .",
-  icons:{
-    icon:'/logo.jpeg'
-  }
+  description: "A friend in emergency.",
 };
 
 export default async function RootLayout({
@@ -49,10 +46,9 @@ export default async function RootLayout({
       */}
       <body
         suppressHydrationWarning
-        className={`${geistSans.variable} ${geistMono.variable} antialiased pt-[72px] lg:pt-[72px]`}
+        className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
-        <Navbar session={session} />
-        {children}
+        <SiteChrome session={session}>{children}</SiteChrome>
       </body>
     </html>
   );
