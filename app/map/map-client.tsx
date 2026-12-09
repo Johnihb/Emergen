@@ -1,4 +1,5 @@
 'use client'
+import { useState } from 'react'
 import { LayerGroup, LayersControl, MapContainer, TileLayer, ZoomControl } from 'react-leaflet'
 import 'leaflet/dist/leaflet.css'
 import L from 'leaflet'
@@ -27,7 +28,9 @@ L.Marker.prototype.options.icon = defaultIcon;
 
 
 const MapClient = () => {
-  const userPosition = useUserStore((state) => state.userLocation);
+  // MapContainer only reads center when it is created. Read it once instead of
+  // re-rendering the whole map subtree on every geolocation update.
+  const [initialCenter] = useState(() => useUserStore.getState().userLocation);
   const servicesDetails = useLeafletStore((state) => state.servicesDetails);
   if (typeof window !== 'undefined' && !navigator.geolocation) {
     console.warn('Geolocation is not supported by this browser.');
@@ -37,7 +40,7 @@ const MapClient = () => {
 
   return (
     <MapContainer 
-      center={userPosition}
+      center={initialCenter}
       zoom={13}
       scrollWheelZoom={true}
       zoomControl={false}
