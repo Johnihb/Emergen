@@ -1,12 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
-import { auth } from "@/lib/auth";
-import { headers } from "next/headers";
-import SiteChrome from "@/components/site-chrome";
-
-
-
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -23,18 +17,11 @@ export const metadata: Metadata = {
   description: "A friend in emergency.",
 };
 
-export default async function RootLayout({
+export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-
-  const session = await auth.api.getSession({
-    headers: await headers(),
-  });
-
-
-
   return (
     <html lang="en">
       {/*
@@ -48,7 +35,7 @@ export default async function RootLayout({
         suppressHydrationWarning
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
-        <SiteChrome session={session}>{children}</SiteChrome>
+        {children}
       </body>
     </html>
   );
