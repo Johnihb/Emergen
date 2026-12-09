@@ -3,83 +3,113 @@ import { servicesNearUser } from '@/lib/action/map'
 import {create} from 'zustand'
 import useUserStore from './userStore'
 
+type ServiceCache = {
+  places: Place[]
+  radius: number
+  location: [number, number]
+}
+
+// Roughly one kilometre. Cached results are only reused while the user is still in the same area.
+const isNearby = (a: [number, number], b: [number, number]) =>
+  Math.abs(a[0] - b[0]) < 0.01 && Math.abs(a[1] - b[1]) < 0.01
+
 interface MapState{
   availableServices:string[],//service that we can provide
   selectedService:string
   servicesDetails:Place[] |null//responses
+  servicesByService:Record<string, ServiceCache>//last response per service
+  isLoading:boolean
   setService:(service:string)=>void//to update and mutate the value of selected service
-  updateServicesDetails:()=>void//!used for both intial load and load more logic
+  updateServicesDetails:(loadMore?:boolean)=>Promise<void>//!used for both intial load and load more logic
   currentRadius:number|null//response from servicenearUser
-  setCurrentRadius:(radius:number)=>void
   canLoadMore:boolean
-  setCanLoadMore :(value:number)=>void
 }
 
-
-
+// Only the newest request may write results, so a slow older request cannot overwrite a newer selection.
+let latestRequest = 0
 
 const useLeafletStore = create<MapState>((set,get)=>({
   
   availableServices:['hospital','clinic', 'pharmacy'],
   selectedService: '',
   servicesDetails: [],
+  servicesByService: {},
+  isLoading: false,
   setService:(service:string)=>{
-    
-    if(service !== get().selectedService){
-      set({currentRadius:null})
+    const location = useUserStore.getState().userLocation
+    const cached = get().servicesByService[service]
+    const usable = cached && isNearby(cached.location, location) ? cached : undefined
+    const first = usable?.places[0]
+    if (first) {
+      useUserStore.getState().setUserDestination([parseFloat(first.lat), parseFloat(first.lon)])
     }
-    set({selectedService:service})
+    // Any request still running belongs to the previous service, so ignore it.
+    latestRequest += 1
+    set({
+      selectedService:service,
+      servicesDetails:usable?.places ?? null,
+      currentRadius:usable?.radius ?? null,
+      canLoadMore:usable ? usable.radius <= 5000 : true,
+      isLoading:false,
+    })
   },
-    currentRadius:null,
-    setCurrentRadius:(radius:number)=>set({currentRadius:radius}),
-    canLoadMore:true,
-    setCanLoadMore:(value:number)=>set({canLoadMore:value<=5000}),
+  currentRadius:null,
+  canLoadMore:true,
 
-  updateServicesDetails:async()=>{
+  updateServicesDetails:async(loadMore=false)=>{
+    const service = get().selectedService
+    const userLocation = useUserStore.getState().userLocation
+    if (!service || !userLocation) return
+    const cached = get().servicesByService[service]
+    if (!loadMore && cached && isNearby(cached.location, userLocation)) return
+
+    const request = ++latestRequest
+    set({ isLoading: true })
+
     try {
-    
-      const userLocation = useUserStore.getState().userLocation;
-       if (!userLocation) {
-         set({ servicesDetails: null });
-         return;
-       }
-      const availableServicesNearUser = await servicesNearUser(get().selectedService ,userLocation,  get().currentRadius);
+      const availableServicesNearUser = await servicesNearUser(service, userLocation, get().currentRadius)
+      if (request !== latestRequest) return
 
-      if(!availableServicesNearUser  ) {
-        set({ servicesDetails:null})
-        return 
-      }
-      
       if("error" in availableServicesNearUser){
-      get().setCurrentRadius(availableServicesNearUser?.currentRadius as number)
-      get().setCanLoadMore(availableServicesNearUser?.currentRadius as number)
-      set({ servicesDetails:null})
-      return  
-    }
+        // Do not cache failures: a timed-out search must be retryable by selecting the service again.
+        set({
+          servicesDetails:null,
+          currentRadius:availableServicesNearUser.currentRadius ?? get().currentRadius,
+          canLoadMore:false,
+        })
+        return
+      }
 
-    if(availableServicesNearUser.place.length === 0){
-       set({ servicesDetails:null})
-      return
-    }
+      if(availableServicesNearUser.place.length === 0){
+        set({ servicesDetails:null })
+        return
+      }
 
-      set({currentRadius:availableServicesNearUser.currentRadius , servicesDetails:availableServicesNearUser.place})
-      get().setCanLoadMore(availableServicesNearUser?.currentRadius)
-
+      set((state)=>({
+        servicesDetails:availableServicesNearUser.place,
+        currentRadius:availableServicesNearUser.currentRadius,
+        canLoadMore:availableServicesNearUser.currentRadius <= 5000,
+        servicesByService:{...state.servicesByService,[service]:{
+          places:availableServicesNearUser.place,
+          radius:availableServicesNearUser.currentRadius,
+          location:userLocation,
+        }},
+      }))
 
       useUserStore.getState().setUserDestination([
         parseFloat(availableServicesNearUser.place[0].lat),
         parseFloat(availableServicesNearUser.place[0].lon)
       ])
-      
-
-    } catch (error) {
+    } catch {
+      if (request !== latestRequest) return
       console.warn("Internal Server Error")
-       set({ servicesDetails: null });
+      set({ servicesDetails: null })
+    } finally {
+      if (request === latestRequest) set({ isLoading: false })
     }
-
   },
 
-})
-)
+}
+))
 
 export default useLeafletStore

@@ -6,6 +6,7 @@ import {
   Clock,
   Globe,
   Hospital,
+  Loader2,
   MapPin,
   Navigation,
   Phone,
@@ -155,7 +156,7 @@ function EmergencyServiceCard({
   )
 }
 
-export default function Details({ services }: { services: Place[] }) {
+export default function Details({ services, isLoading }: { services: Place[]; isLoading: boolean }) {
   const [selectedService, setSelectedService] = useState<Place | null>(null)
 
   const sortedServices = [...services].sort((a, b) => {
@@ -172,7 +173,7 @@ export default function Details({ services }: { services: Place[] }) {
   })
 
   return (
-    <section className="app-panel map-results-panel" aria-labelledby="nearby-title">
+    <section className="app-panel map-results-panel" aria-labelledby="nearby-title" aria-busy={isLoading}>
       <div className="app-panel-head">
         <h2 className="app-panel-title" id="nearby-title">
           Nearby places
@@ -190,6 +191,12 @@ export default function Details({ services }: { services: Place[] }) {
               onSelect={setSelectedService}
             />
           ))}
+        </div>
+      ) : isLoading ? (
+        <div className="map-empty" role="status">
+          <Loader2 className="spin" size={22} aria-hidden="true" />
+          <h3 className="app-empty-title">Searching nearby…</h3>
+          <p>Checking OpenStreetMap. This can take a moment on a slow connection.</p>
         </div>
       ) : (
         <div className="map-empty">

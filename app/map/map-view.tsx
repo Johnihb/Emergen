@@ -1,7 +1,7 @@
 'use client'
 
 import dynamic from 'next/dynamic'
-import { MapPin } from 'lucide-react'
+import { Loader2, MapPin } from 'lucide-react'
 import SelectServices from './_components/selectServices'
 import ModeOfTransport from './_components/modeOfTransport'
 import LoadMore from './_components/loadMore'
@@ -26,6 +26,7 @@ const serviceLabels: Record<string, string> = {
 export default function MapView() {
   const services = useLeafletStore((state) => state.servicesDetails)
   const selectedService = useLeafletStore((state) => state.selectedService)
+  const isLoading = useLeafletStore((state) => state.isLoading)
 
   const count = services?.length ?? 0
   const label = selectedService ? serviceLabels[selectedService] ?? selectedService : ''
@@ -44,11 +45,18 @@ export default function MapView() {
           </p>
         </div>
         <p className="map-status" role="status">
-          {count > 0
-            ? `${count} ${label} found`
-            : selectedService
-              ? 'No places in range yet'
-              : 'Choose a service to begin'}
+          {isLoading ? (
+            <>
+              <Loader2 className="spin" size={14} aria-hidden="true" />
+              Searching nearby…
+            </>
+          ) : count > 0 ? (
+            `${count} ${label} found`
+          ) : selectedService ? (
+            'No places in range yet'
+          ) : (
+            'Choose a service to begin'
+          )}
         </p>
       </header>
 
@@ -75,7 +83,7 @@ export default function MapView() {
           </p>
         </div>
 
-        <Details services={services ?? []} />
+        <Details services={services ?? []} isLoading={isLoading} />
       </div>
     </div>
   )
