@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import type { ReactNode } from 'react'
+import { GITHUB_URL, PROJECT_DISCLAIMER } from '@/lib/site'
 import { newsreader, publicSans } from './fonts'
 import SignalMark from './signal-mark'
 import './app.css'
@@ -32,10 +33,15 @@ export default function PublicShell({ children }: { children: ReactNode }) {
 
       <footer className="app-public-foot">
         <div className="app-wrap app-public-foot-inner">
-          <p>© 2026 Emergen. A calmer way to ask for help.</p>
+          <p>
+            © 2026 Emergen. {PROJECT_DISCLAIMER}
+          </p>
           <nav aria-label="Footer">
             <Link href="/">Home</Link>
             <Link href="/terms&condition">Terms</Link>
+            <a href={GITHUB_URL} target="_blank" rel="noopener noreferrer">
+              GitHub
+            </a>
             <Link href="/sign-in">Sign in</Link>
           </nav>
         </div>

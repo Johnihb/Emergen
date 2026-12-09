@@ -908,6 +908,12 @@ body:has(.emergen-app) {
     text-underline-offset: 3px;
   }
 
+  .app-foot-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 18px;
+  }
+
   /* Reduced motion */
 
   @media (prefers-reduced-motion: reduce) {

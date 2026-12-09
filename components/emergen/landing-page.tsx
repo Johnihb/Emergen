@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { GITHUB_URL, PROJECT_DISCLAIMER } from "@/lib/site";
 import HoldToSend from "./hold-to-send";
 import LandingHeader from "./landing-header";
 import SignalMark from "./signal-mark";
@@ -333,6 +334,7 @@ export default function LandingPage() {
                 <span>Emergen</span>
               </a>
               <p>A calmer way to stay connected.</p>
+              <p>{PROJECT_DISCLAIMER}</p>
             </div>
 
             <nav aria-label="Footer navigation">
@@ -348,6 +350,11 @@ export default function LandingPage() {
                 </li>
                 <li>
                   <Link href="/terms&condition">Terms</Link>
+                </li>
+                <li>
+                  <a href={GITHUB_URL} target="_blank" rel="noopener noreferrer">
+                    GitHub
+                  </a>
                 </li>
                 <li>
                   <a href="mailto:keshwor12@gmail.com">Contact</a>

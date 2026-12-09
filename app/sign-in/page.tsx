@@ -3,6 +3,7 @@ import Link from "next/link";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
+import { GITHUB_URL, PROJECT_DISCLAIMER } from "@/lib/site";
 import { newsreader, publicSans } from "@/components/emergen/fonts";
 import SignalMark from "@/components/emergen/signal-mark";
 import SignInPanel from "@/components/emergen/sign-in-panel";
@@ -60,7 +61,11 @@ export default async function SignInPage() {
           <div className="footer-bottom">
             <p className="footer-disclaimer">
               Emergen complements emergency services. It does not replace them. If you are in immediate
-              danger, call your local emergency number.
+              danger, call your local emergency number. {PROJECT_DISCLAIMER}{" "}
+              <a href={GITHUB_URL} target="_blank" rel="noopener noreferrer">
+                View the source on GitHub
+              </a>
+              .
             </p>
             <p className="copyright">© {year} Emergen</p>
           </div>

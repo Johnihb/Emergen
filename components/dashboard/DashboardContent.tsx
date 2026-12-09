@@ -232,13 +232,6 @@ export default function DashboardContent({ user, closeOneData, username }: Dashb
           })}
         </div>
       </section>
-
-      <footer className="app-foot">
-        <span>
-          Emergen sends SMS using the coordinates from your device at the moment you send an alert.
-        </span>
-        <Link href="/terms&condition">Terms &amp; privacy</Link>
-      </footer>
     </div>
   );
 }

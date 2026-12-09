@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { signOutAndRedirect } from "@/lib/action/auth-client";
+import { GITHUB_URL, PROJECT_DISCLAIMER } from "@/lib/site";
 import { newsreader, publicSans } from "./fonts";
 import AppNav from "./app-nav";
 import SignalMark from "./signal-mark";
@@ -58,6 +59,19 @@ export default function AppShell({
 
       <main className="app-main" id="main">
         {children}
+
+        <footer className="app-foot app-wrap">
+          <span>
+            {PROJECT_DISCLAIMER} SMS alerts use your device&apos;s coordinates at the moment you send
+            them.
+          </span>
+          <span className="app-foot-links">
+            <a href={GITHUB_URL} target="_blank" rel="noopener noreferrer">
+              View source on GitHub
+            </a>
+            <Link href="/terms&condition">Terms &amp; privacy</Link>
+          </span>
+        </footer>
       </main>
 
       <AppNav variant="mobile" />
