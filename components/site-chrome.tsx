@@ -14,6 +14,7 @@ const bareRoutes = [
   "/contacts",
   "/assistant",
   "/settings",
+  "/notification",
 ];
 
 function usesOwnChrome(pathname: string) {
