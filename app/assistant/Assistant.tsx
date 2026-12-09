@@ -1,259 +1,245 @@
 'use client'
-import { Button } from '@/components/ui/button'
-import vapi from '@/lib/vapi'
-import { Phone, PhoneOff, User, Bot } from 'lucide-react'
-import { useState, useEffect, useRef } from 'react'
 
-// WaveAnimation accepts a Tailwind class for bar color so it looks right on each avatar
-const WaveAnimation = ({ barClass = 'bg-black' }: { barClass?: string }) => (
-  <div className="flex items-center justify-center gap-1 h-12">
-    {[...Array(5)].map((_, i) => (
-      <div
-        key={i}
-        className={`wave-bar w-1 rounded-full ${barClass}`}
-        style={{
-          animationDelay: `${i * 0.1}s`
-        }}
-      />
-    ))}
-  </div>
-)
+import { useEffect, useRef, useState } from 'react'
+import { Bot, MessageCircle, Phone, PhoneOff } from 'lucide-react'
+import vapi from '@/lib/vapi'
+
+type TranscriptEvent = {
+  type?: string
+  transcriptType?: string
+  role?: 'user' | 'assistant'
+  transcript?: string
+  status?: string
+}
 
 const Page = () => {
-  const [inCall, setInCall] = useState<boolean>(false)
+  const [inCall, setInCall] = useState(false)
+  const [isStarting, setIsStarting] = useState(false)
+  const [error, setError] = useState<string | null>(null)
   const [isSpeaking, setIsSpeaking] = useState<{ user: boolean; assistant: boolean }>({
     user: false,
-    assistant: false
+    assistant: false,
   })
   const [messages, setMessages] = useState<Array<{ role: 'user' | 'assistant'; text: string }>>([])
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const seenTranscripts = useRef<Set<string>>(new Set())
 
-  const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
-  }
-
- useEffect(() => {
-  // USER (mic) speaking
-  vapi.on('speech-start', () => {
-    setIsSpeaking({
-      user: true,
-      assistant: false
+  useEffect(() => {
+    vapi.on('speech-start', () => {
+      setIsSpeaking({ user: true, assistant: false })
     })
-  })
 
-  vapi.on('speech-end', () => {
-    setIsSpeaking(prev => ({
-      ...prev,
-      user: false
-    }))
-  })
+    vapi.on('speech-end', () => {
+      setIsSpeaking((current) => ({ ...current, user: false }))
+    })
 
-  // CALL lifecycle
-  vapi.on('call-start', () => {
-    setInCall(true)
-    setIsSpeaking({ user: false, assistant: false })
-    seenTranscripts.current.clear()
-  })
+    vapi.on('call-start', () => {
+      setInCall(true)
+      setIsStarting(false)
+      setError(null)
+      setIsSpeaking({ user: false, assistant: false })
+      seenTranscripts.current.clear()
+    })
 
-  vapi.on('call-end', () => {
-    setInCall(false)
-    setIsSpeaking({ user: false, assistant: false })
-    seenTranscripts.current.clear()
-  })
+    vapi.on('call-end', () => {
+      setInCall(false)
+      setIsStarting(false)
+      setIsSpeaking({ user: false, assistant: false })
+      seenTranscripts.current.clear()
+    })
 
-  // ASSISTANT (Vapi agent) speaking
-  vapi.on('message', (message: any) => {
-    if (message.type === 'transcript' && message.transcriptType === 'final') {
-      const key = `${message.role}:${message.transcript}`
-      if (seenTranscripts.current.has(key)) return
-      seenTranscripts.current.add(key)
+    vapi.on('message', (message) => {
+      const event = message as unknown as TranscriptEvent
 
-      setMessages(prev => [
-        ...prev,
-        {
-          role: message.role,
-          text: message.transcript
+      if (event.type === 'transcript' && event.transcriptType === 'final' && event.transcript) {
+        const role = event.role === 'assistant' ? 'assistant' : 'user'
+        const key = `${role}:${event.transcript}`
+        if (seenTranscripts.current.has(key)) return
+        seenTranscripts.current.add(key)
+
+        setMessages((current) => [...current, { role, text: event.transcript as string }])
+      }
+
+      if (event.type === 'speech-update') {
+        if (event.status === 'started') {
+          setIsSpeaking({ assistant: true, user: false })
         }
-      ])
-    }
 
-    if (message.type === 'speech-update') {
-      if (message.status === 'started') {
-        setIsSpeaking({
-          assistant: true,
-          user: false
-        })
+        if (event.status === 'stopped') {
+          setIsSpeaking((current) => ({ ...current, assistant: false }))
+        }
       }
+    })
 
-      if (message.status === 'stopped') {
-        setIsSpeaking(prev => ({
-          ...prev,
-          assistant: false
-        }))
-      }
+    return () => {
+      vapi.removeAllListeners()
+      void vapi.stop().catch(() => {})
     }
-  })
-
-  return () => {
-    vapi.removeAllListeners()
-  }
-}, [])
+  }, [])
 
   useEffect(() => {
-    scrollToBottom()
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    messagesEndRef.current?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth' })
   }, [messages])
 
   const handleClick = async () => {
     if (inCall) {
       vapi.stop()
       setIsSpeaking({ user: false, assistant: false })
-    } else {
-      try {
-        const assistantId = process.env.NEXT_PUBLIC_VAPI_ASSISTANT_ID
-        if (!assistantId) {
-          console.error('NEXT_PUBLIC_VAPI_ASSISTANT_ID is not configured')
-          return
-        }
-        setMessages([])
-        seenTranscripts.current.clear()
-        setIsSpeaking({ user: false, assistant: false })
-        await vapi.start(assistantId)
-      } catch (error) {
-        console.error('Error connecting to the assistant:', error)
-        //! Consider adding user-facing error state/toast notification
-      }    }
+      return
+    }
+
+    const assistantId = process.env.NEXT_PUBLIC_VAPI_ASSISTANT_ID
+    if (!assistantId) {
+      console.error('NEXT_PUBLIC_VAPI_ASSISTANT_ID is not configured')
+      setError('Voice calls are not available right now. Try again later.')
+      return
+    }
+
+    setIsStarting(true)
+    setError(null)
+    setMessages([])
+    seenTranscripts.current.clear()
+    setIsSpeaking({ user: false, assistant: false })
+
+    try {
+      await vapi.start(assistantId)
+    } catch (startError) {
+      console.error('Error connecting to the assistant:', startError)
+      setError('Could not start the call. Allow microphone access and try again.')
+    } finally {
+      setIsStarting(false)
+    }
   }
 
+  const status = isStarting
+    ? 'Connecting'
+    : inCall
+      ? isSpeaking.assistant
+        ? 'Assistant speaking'
+        : isSpeaking.user
+          ? 'Listening to you'
+          : 'On the call'
+      : 'Not on a call'
+
   return (
-    <div className="h-screen bg-white flex flex-col overflow-hidden">
-      {/* Header */}
-      <div className="border-b border-gray-200 p-4 flex-shrink-0">
-        <div className="max-w-4xl mx-auto flex items-center justify-between">
-          <h1 className="text-xl font-medium text-black">Voice Assistant</h1>
-          <Button
-            variant={inCall ? 'destructive' : 'outline'}
-            onClick={handleClick}
-            className={inCall ? 'bg-black text-white hover:bg-gray-800' : ''}
-          >
-            {inCall ? (
-              <>
-                <PhoneOff className="w-4 h-4 mr-2" />
-                End Call
-              </>
-            ) : (
-              <>
-                <Phone className="w-4 h-4 mr-2" />
-                Start Call
-              </>
-            )}
-          </Button>
+    <div className="app-wrap">
+      <header className="app-page-head">
+        <div>
+          <p className="app-eyebrow">Voice assistant</p>
+          <h1 className="app-title">
+            A calm voice, <em>on call.</em>
+          </h1>
+          <p className="app-lede">
+            Talk through what is happening and hear a steady answer out loud. This is not an
+            emergency line — if you are in immediate danger, call your local emergency number.
+          </p>
         </div>
-      </div>
+      </header>
 
-      {/* User and Assistant Grid */}
-    {/* User and Assistant Grid */}
-<div className="border-b border-gray-200 bg-gray-50 p-8 flex-shrink-0">
-  <div className="max-w-4xl mx-auto grid grid-cols-2 gap-8">
-    
-    {/* Assistant (Bot) */}
-    <div className="flex flex-col items-center">
-      <div
-        className={`w-32 h-32 rounded-full bg-black flex items-center justify-center border-4 transition-all duration-300 ${
-          isSpeaking.assistant ? 'border-gray-400 scale-105 shadow-lg' : 'border-gray-600'
-        }`}
-      >
-        <Bot className="w-16 h-16 text-white" />
-      </div>
+      <div className="assistant-layout">
+        <section className="assistant-stage" aria-label="Voice call">
+          <div className="assistant-stage-top">
+            <p className="assistant-state" data-live={inCall || isStarting} role="status">
+              {status}
+            </p>
 
-      <p
-        className={`mt-4 text-lg font-medium transition-colors ${
-          isSpeaking.assistant ? 'text-black' : 'text-gray-500'
-        }`}
-      >
-        Assistant
-      </p>
-
-      {/* 🔊 User Wave (UI decides placement) */}
-      <div className="h-12 mt-2 flex items-center justify-center">
-          {isSpeaking.user && <WaveAnimation barClass="bg-green-500" />}
-      </div>
-    </div>
-
-    {/* User (You) */}
-    <div className="flex flex-col items-center">
-      <div
-        className={`w-32 h-32 rounded-full bg-gray-200 flex items-center justify-center border-4 transition-all duration-300 ${
-          isSpeaking.user ? 'border-black scale-105 shadow-lg' : 'border-gray-300'
-        }`}
-      >
-        <User className="w-16 h-16 text-gray-600" />
-      </div>
-
-      <p
-        className={`mt-4 text-lg font-medium transition-colors ${
-          isSpeaking.user ? 'text-black' : 'text-gray-500'
-        }`}
-      >
-        You
-      </p>
-
-      {/* 🔊 User Wave */}
-      <div className="h-12 mt-2 flex items-center justify-center">
-        {isSpeaking.assistant && <WaveAnimation barClass="bg-black" />}
-     
-      </div>
-    </div>
-
-  </div>
-</div>
-
-
-      {/* Chat Messages - Scrollable Section */}
-      <div className="flex-1 overflow-y-auto p-6 bg-white">
-        <div className="max-w-4xl mx-auto">
-          {messages.length === 0 && !inCall && (
-            <div className="text-center text-gray-400 py-12">
-              <p className="text-lg">Start a call to begin conversation</p>
+            <div
+              className="assistant-orb"
+              data-live={inCall || isStarting}
+              data-speaking={isSpeaking.assistant || isSpeaking.user}
+            >
+              <Bot size={44} aria-hidden="true" />
             </div>
-          )}
 
-          {messages.length === 0 && inCall && (
-            <div className="text-center text-gray-400 py-12">
-              <p className="text-lg">Listening...</p>
-            </div>
-          )}
+            <p className="assistant-name">Emergen assistant</p>
 
-          <div className="space-y-4">
-            {messages.map((message, index) => (
+            {inCall ? (
               <div
-                key={index}
-                className={`flex items-start gap-3 ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}
+                className="assistant-wave"
+                data-active={isSpeaking.assistant || isSpeaking.user}
+                aria-hidden="true"
               >
-                {message.role === 'assistant' && (
-                  <div className="w-10 h-10 rounded-full bg-black flex items-center justify-center flex-shrink-0 mt-1">
-                    <Bot className="w-6 h-6 text-white" />
-                  </div>
-                )}
-
-                <div
-                  className={`max-w-[75%] rounded-2xl px-4 py-3 break-words ${
-                    message.role === 'user' ? 'bg-black text-white' : 'bg-gray-100 text-black border border-gray-200'
-                  }`}
-                >
-                  <p className="text-sm leading-relaxed">{message.text}</p>
-                </div>
-
-                {message.role === 'user' && (
-                  <div className="w-10 h-10 rounded-full bg-gray-200 flex items-center justify-center flex-shrink-0 mt-1">
-                    <User className="w-6 h-6 text-gray-600" />
-                  </div>
-                )}
+                {[0, 1, 2, 3, 4].map((bar) => (
+                  <span key={bar} style={{ animationDelay: `${bar * 0.1}s` }} />
+                ))}
               </div>
-            ))}
+            ) : (
+              <p className="assistant-hint">
+                Start a call when you want to talk it through. Your microphone turns on only
+                during the call.
+              </p>
+            )}
+          </div>
+
+          <div className="assistant-stage-action">
+            <button
+              className={`app-button assistant-call${inCall ? ' assistant-call--end' : ''}`}
+              type="button"
+              onClick={handleClick}
+              disabled={isStarting}
+            >
+              {inCall ? (
+                <>
+                  <PhoneOff size={17} aria-hidden="true" />
+                  End call
+                </>
+              ) : (
+                <>
+                  <Phone size={17} aria-hidden="true" />
+                  {isStarting ? 'Connecting…' : 'Start a call'}
+                </>
+              )}
+            </button>
+            <p className="app-hint">
+              For immediate danger, call your local emergency number instead.
+            </p>
+          </div>
+
+          {error && (
+            <p className="assistant-error" role="alert">
+              {error}
+            </p>
+          )}
+        </section>
+
+        <section className="app-panel assistant-transcript" aria-labelledby="transcript-title">
+          <div className="app-panel-head">
+            <h2 className="app-panel-title" id="transcript-title">
+              Conversation
+            </h2>
+            {messages.length > 0 && <span className="assistant-count">{messages.length}</span>}
+          </div>
+
+          <div className="assistant-transcript-body" aria-live="polite">
+            {messages.length > 0 ? (
+              <ol className="assistant-messages">
+                {messages.map((message, index) => (
+                  <li
+                    className="assistant-message"
+                    data-role={message.role}
+                    key={`${message.role}-${index}`}
+                  >
+                    <span className="assistant-message-role">
+                      {message.role === 'user' ? 'You' : 'Assistant'}
+                    </span>
+                    <p>{message.text}</p>
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <div className="assistant-empty">
+                <MessageCircle size={24} aria-hidden="true" />
+                <p>
+                  {inCall
+                    ? 'Listening. The words will appear here as you talk.'
+                    : 'The transcript appears here once the call begins.'}
+                </p>
+              </div>
+            )}
             <div ref={messagesEndRef} />
           </div>
-        </div>
+        </section>
       </div>
     </div>
   )
