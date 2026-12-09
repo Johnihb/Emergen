@@ -8,9 +8,13 @@ const UserPosition = () => {
   const map = useMap();
   const setUserPosition = useUserStore((state) => state.setUserLocation);
   const userPosition = useUserStore((state) => state.userLocation);
+  const geolocationAvailable =
+    typeof navigator !== "undefined" && Boolean(navigator.geolocation);
   const [hasLocated, setHasLocated] = useState(false);
-  const [isLocating, setIsLocating] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [isLocating, setIsLocating] = useState(geolocationAvailable);
+  const [error, setError] = useState<string | null>(
+    geolocationAvailable ? null : "Geolocation not supported"
+  );
   const locatedRef = useRef(false);
 
   useEffect(() => {
@@ -57,7 +61,7 @@ const UserPosition = () => {
         }
         },
         // FAILURE - Navigator failed, try Leaflet
-        (navError) => {
+        () => {
           
           // Clear the failed watchId
           if (watchId !== undefined) {
@@ -85,10 +89,6 @@ const UserPosition = () => {
           maximumAge: 60000
         }
       );
-    } else {
-      // Geolocation not supported
-      setError('Geolocation not supported');
-      setIsLocating(false);
     }
 
     // Cleanup function
@@ -110,20 +110,8 @@ const UserPosition = () => {
   // Loading state
   if (isLocating) {
     return (
-      <div 
-        style={{
-          position: 'absolute',
-          top: '10px',
-          left: '50%',
-          transform: 'translateX(-50%)',
-          zIndex: 1000,
-          background: 'white',
-          padding: '10px 20px',
-          borderRadius: '5px',
-          boxShadow: '0 2px 5px rgba(0,0,0,0.2)'
-        }}
-      >
-        📍 Getting your location...
+      <div className="map-location-status" role="status">
+        Getting your location…
       </div>
     );
   }
@@ -131,23 +119,8 @@ const UserPosition = () => {
   // Error state
   if (error) {
     return (
-      <div 
-        style={{
-          position: 'absolute',
-          top: '10px',
-          left: '50%',
-          transform: 'translateX(-50%)',
-          zIndex: 1000,
-          background: '#ff6b6b',
-          color: 'white',
-          padding: '10px 20px',
-          borderRadius: '5px',
-          boxShadow: '0 2px 5px rgba(0,0,0,0.2)',
-          fontSize: '14px',
-          textAlign: 'center'
-        }}
-      >
-        ⚠️ Could not get location. Using default position.
+      <div className="map-location-status map-location-status--error" role="status">
+        Could not get your location. Using the default position.
       </div>
     );
   }
@@ -162,14 +135,14 @@ const UserPosition = () => {
       <Circle 
         center={userPosition} 
         radius={25} 
-        fillColor="red"
+        fillColor="#d9552b"
         weight={0}
         fillOpacity={0.4}
       >
-        <Tooltip>Your Location</Tooltip>
+        <Tooltip>Your location</Tooltip>
       </Circle>
-      <Marker position={userPosition} title="Your Location">
-        <Popup>You are here! 📍</Popup>
+      <Marker position={userPosition} title="Your location">
+        <Popup>You are here.</Popup>
       </Marker>
     </>
   );

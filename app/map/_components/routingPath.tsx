@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import L from 'leaflet'
 import 'leaflet-routing-machine'
 import 'leaflet-routing-machine/dist/leaflet-routing-machine.css'
@@ -13,7 +13,7 @@ const RoutingPath = () => {
   const userModeOfTransport = useUserStore(state => state.userModeOfTransport)
   const userDestination = useUserStore(state => state.userDestination)
   const containerRef = useRef<HTMLElement | null>(null)
-  const [isExpanded, setIsExpanded] = useState(true)
+  const [, setIsExpanded] = useState(true)
   const isExpandedRef = useRef(true) // persistent source of truth across effect re-runs
   const touchStartYRef = useRef(0)
   const touchStartTimeRef = useRef(0)
@@ -46,8 +46,8 @@ RoutingMachineRef.current = (L.Routing.control({
   altLineOptions: {
     styles: [
       {
-        color: '#94a3b8',
-        opacity: 0.4,
+        color: '#c9bda9',
+        opacity: 0.5,
         weight: 5,
       }
     ]
@@ -55,7 +55,7 @@ RoutingMachineRef.current = (L.Routing.control({
   lineOptions: {
     styles: [
       {
-        color: '#6366f1',
+        color: '#d9552b',
         opacity: 0.9,
         weight: 6,
       }
@@ -77,7 +77,8 @@ RoutingMachineRef.current = (L.Routing.control({
     // Apply map padding on mobile to prevent markers from being hidden
     const applyMapPadding = () => {
       if (window.innerWidth <= 768 && !mapPaddingAppliedRef.current) {
-        const panelHeight = window.innerHeight * 0.6
+        const panel = document.querySelector('.route-panel') as HTMLElement | null
+        const panelHeight = panel?.offsetHeight || 240
         map.fitBounds(map.getBounds(), {
           paddingBottomRight: [0, panelHeight + 20],
           paddingTopLeft: [0, 80],
@@ -92,7 +93,13 @@ RoutingMachineRef.current = (L.Routing.control({
     setTimeout(() => {
       const container = document.querySelector('.route-panel') as HTMLElement
       if (!container) return
-      
+
+      // Keep the route sheet inside the map frame instead of floating over the page.
+      const mapFrame = document.querySelector('.map-frame') as HTMLElement | null
+      if (mapFrame && container.parentElement !== mapFrame) {
+        mapFrame.appendChild(container)
+      }
+
       containerRef.current = container
 
       // ✅ Reapply collapsed state immediately before any UI is built
@@ -109,9 +116,9 @@ RoutingMachineRef.current = (L.Routing.control({
             <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
             <circle cx="12" cy="10" r="3"></circle>
           </svg>
-          <span className="mb-4">Route Details</span>
+          <span>Route Details</span>
         </div>
-        <button class="route-toggle" aria-label="${isExpandedRef.current ? 'Minimize panel' : 'Expand panel'}">
+        <button class="route-toggle" type="button" aria-expanded="${isExpandedRef.current}" aria-label="${isExpandedRef.current ? 'Minimize panel' : 'Expand panel'}">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
             ${isExpandedRef.current
               ? '<path d="M19 12H5M12 19l-7-7 7-7"></path>'
@@ -157,7 +164,7 @@ RoutingMachineRef.current = (L.Routing.control({
           
           if (window.innerWidth <= 768) {
             setTimeout(() => {
-              const panelHeight = window.innerHeight * 0.6
+              const panelHeight = container.offsetHeight || 240
               map.fitBounds(map.getBounds(), {
                 paddingBottomRight: [0, panelHeight + 20],
                 paddingTopLeft: [0, 80],
@@ -172,6 +179,7 @@ RoutingMachineRef.current = (L.Routing.control({
             if (icon) {
               icon.innerHTML = '<path d="M19 12H5M12 19l-7-7 7-7"></path>'
               toggleBtn.setAttribute('aria-label', 'Minimize panel')
+              toggleBtn.setAttribute('aria-expanded', 'true')
             }
           }
         } else {
@@ -195,6 +203,7 @@ RoutingMachineRef.current = (L.Routing.control({
             if (icon) {
               icon.innerHTML = '<circle cx="12" cy="12" r="1" fill="currentColor"/><circle cx="12" cy="12" r="1" fill="currentColor" transform="translate(-6 0)"/><circle cx="12" cy="12" r="1" fill="currentColor" transform="translate(6 0)"/>'
               toggleBtn.setAttribute('aria-label', 'Expand panel')
+              toggleBtn.setAttribute('aria-expanded', 'false')
             }
           }
         }
@@ -203,7 +212,7 @@ RoutingMachineRef.current = (L.Routing.control({
       toggleBtn?.addEventListener('click', togglePanel)
       
       const handleContainerClick = (e: MouseEvent) => {
-        if (window.innerWidth > 768 && container.classList.contains('collapsed')) {
+        if (container.classList.contains('collapsed')) {
           togglePanel(e)
         }
       }
@@ -254,7 +263,7 @@ RoutingMachineRef.current = (L.Routing.control({
               isExpandedRef.current = true // ✅ update ref
               setIsExpanded(true)
               
-              const panelHeight = window.innerHeight * 0.6
+              const panelHeight = container.offsetHeight || 240
               map.fitBounds(map.getBounds(), {
                 paddingBottomRight: [0, panelHeight + 20],
                 paddingTopLeft: [0, 80],

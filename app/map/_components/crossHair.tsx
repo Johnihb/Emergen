@@ -17,8 +17,8 @@ const CrossHair = ()=>{
       duration:5
     })
   }
-  return <button className=' z-999 size-10 absolute top-28    right-5 bg-gray-50 shadow-md ' onClick={handleClick}>
-  <LocateFixed className='m-auto'  />
+  return <button className="map-locate" type="button" onClick={handleClick} aria-label="Center on my location">
+  <LocateFixed size={17} aria-hidden="true" />
   </button>
 }
 

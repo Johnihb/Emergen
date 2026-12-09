@@ -1,14 +1,15 @@
 const routingMachineStyle =  `
     /* Base panel - Desktop */
     .route-panel {
-      position: fixed !important;
-      top: 20px !important;
-      left: 20px !important;
-      width: 360px;
-      max-height: calc(100vh - 40px);
-      background: #ffffff;
-      border-radius: 20px;
-      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.12), 0 2px 8px rgba(0, 0, 0, 0.08);
+      position: absolute !important;
+      top: 12px !important;
+      left: 12px !important;
+      width: 320px;
+      max-height: calc(100% - 24px);
+      background: #fbf8f1;
+      border: 1px solid #ded4c4;
+      border-radius: 4px;
+      box-shadow: 0 8px 24px rgba(20, 42, 47, 0.14), 0 2px 8px rgba(20, 42, 47, 0.06);
       overflow: hidden;
       transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
       z-index: 999 !important;
@@ -18,15 +19,16 @@ const routingMachineStyle =  `
 
     /* Collapsed state - Desktop (circle) */
     .route-panel.collapsed {
+      top: 64px !important;
       width: 56px !important;
       height: 56px !important;
       border-radius: 50% !important;
       cursor: pointer;
-      box-shadow: 0 4px 16px rgba(99, 102, 241, 0.3), 0 2px 8px rgba(0, 0, 0, 0.1);
+      box-shadow: 0 4px 16px rgba(20, 42, 47, 0.18), 0 2px 8px rgba(0, 0, 0, 0.1);
     }
 
     .route-panel.collapsed:hover {
-      box-shadow: 0 6px 24px rgba(99, 102, 241, 0.4), 0 4px 12px rgba(0, 0, 0, 0.15);
+      box-shadow: 0 6px 24px rgba(20, 42, 47, 0.26), 0 4px 12px rgba(0, 0, 0, 0.15);
       transform: scale(1.05);
     }
 
@@ -52,7 +54,7 @@ const routingMachineStyle =  `
 
     /* Header */
     .route-header {
-      background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);
+      background: #142a2f;
       padding: 16px 18px;
       display: flex;
       align-items: center;
@@ -67,7 +69,7 @@ const routingMachineStyle =  `
       display: flex;
       align-items: center;
       gap: 10px;
-      color: white;
+      color: #f7f2e8;
       font-size: 16px;
       font-weight: 600;
       flex: 1;
@@ -87,19 +89,19 @@ const routingMachineStyle =  `
       width: 36px;
       height: 36px;
       border-radius: 10px;
-      background: rgba(255, 255, 255, 0.15);
+      background: rgba(247, 242, 232, 0.14);
       border: none;
       cursor: pointer;
       display: flex;
       align-items: center;
       justify-content: center;
-      color: white;
+      color: #f7f2e8;
       transition: all 0.2s ease;
       flex-shrink: 0;
     }
 
     .route-toggle:hover {
-      background: rgba(255, 255, 255, 0.25);
+      background: rgba(247, 242, 232, 0.24);
       transform: scale(1.05);
     }
 
@@ -133,8 +135,8 @@ const routingMachineStyle =  `
     /* Route alternatives - Compact */
     .leaflet-routing-alt {
       padding: 12px 18px !important;
-      border-bottom: 1px solid #f1f5f9 !important;
-      background: white !important;
+      border-bottom: 1px solid #ded4c4 !important;
+      background: #fbf8f1 !important;
       cursor: pointer !important;
       transition: background 0.15s ease !important;
       display: flex;
@@ -144,26 +146,26 @@ const routingMachineStyle =  `
     }
 
     .leaflet-routing-alt:hover {
-      background: #f8fafc !important;
+      background: #f3ecdf !important;
     }
 
     .leaflet-routing-alt:last-of-type {
-      border-bottom: 2px solid #e2e8f0 !important;
+      border-bottom: 2px solid #ded4c4 !important;
     }
 
     .leaflet-routing-alt span {
       font-size: 14px !important;
-      color: #1e293b !important;
+      color: #142a2f !important;
       font-weight: 600 !important;
       line-height: 1.4 !important;
     }
 
     .leaflet-routing-alt-first {
-      background: #fef3f2 !important;
+      background: #f7e8dc !important;
     }
 
     .leaflet-routing-alt-first:hover {
-      background: #fee5e3 !important;
+      background: #f2ddcf !important;
     }
 
     /* Instructions - Compact */
@@ -180,12 +182,12 @@ const routingMachineStyle =  `
       display: flex;
       flex-direction: column;
       padding: 10px 18px;
-      border-bottom: 1px solid #f8fafc;
+      border-bottom: 1px solid #f3ecdf;
       transition: background 0.1s ease;
     }
 
     .leaflet-routing-container tbody tr:hover {
-      background: #fafbfc;
+      background: #f6efe2;
     }
 
     .leaflet-routing-container tbody tr:last-child {
@@ -204,14 +206,14 @@ const routingMachineStyle =  `
 
     .leaflet-routing-container td:nth-child(2) {
       font-size: 13px !important;
-      color: #334155 !important;
+      color: #2b4449 !important;
       line-height: 1.4 !important;
       margin-bottom: 3px;
     }
 
     .leaflet-routing-container td:nth-child(3) {
       font-size: 12px !important;
-      color: #64748b !important;
+      color: #6e6558 !important;
     }
 
     /* Scrollbar */
@@ -220,16 +222,16 @@ const routingMachineStyle =  `
     }
 
     .route-content::-webkit-scrollbar-track {
-      background: #f8fafc;
+      background: #f3ecdf;
     }
 
     .route-content::-webkit-scrollbar-thumb {
-      background: #cbd5e1;
+      background: #c9bda9;
       border-radius: 3px;
     }
 
     .route-content::-webkit-scrollbar-thumb:hover {
-      background: #94a3b8;
+      background: #6e6558;
     }
 
     /* Mobile & Tablet - MAX 60% height */
@@ -244,27 +246,28 @@ const routingMachineStyle =  `
       }
       
       .route-panel {
-        position: fixed !important;
+        position: absolute !important;
         top: auto !important;
         bottom: 0 !important;
         left: 0 !important;
         right: 0 !important;
         width: 100% !important;
         max-width: 100% !important;
-        max-height: 60vh !important;
+        max-height: 62% !important;
         height: auto;
-        border-radius: 24px 24px 0 0 !important;
-        box-shadow: 0 -4px 24px rgba(0, 0, 0, 0.15) !important;
+        border-radius: 4px 4px 0 0 !important;
+        box-shadow: 0 -4px 24px rgba(20, 42, 47, 0.18) !important;
         transition: transform 0.35s cubic-bezier(0.4, 0, 0.2, 1);
         z-index: 800 !important;
       }
 
       .route-panel.collapsed {
+        top: auto !important;
         transform: translateY(calc(100% - 64px)) !important;
         width: 100% !important;
         height: auto !important;
         max-height: 64px !important;
-        border-radius: 24px 24px 0 0 !important;
+        border-radius: 4px 4px 0 0 !important;
         box-shadow: 0 -2px 16px rgba(0, 0, 0, 0.1) !important;
       }
 
@@ -274,6 +277,10 @@ const routingMachineStyle =  `
 
       .route-panel.collapsed .route-content {
         display: none;
+      }
+
+      .route-panel.collapsed .route-toggle {
+        display: none !important;
       }
 
       .route-panel.collapsed .route-title span {
@@ -306,12 +313,17 @@ const routingMachineStyle =  `
         transform: translateX(-50%);
         width: 40px;
         height: 4px;
-        background: rgba(255, 255, 255, 0.4);
+        background: rgba(247, 242, 232, 0.5);
         border-radius: 2px;
       }
 
       .route-toggle {
-        display: none !important;
+        display: flex !important;
+        width: 44px;
+        height: 44px;
+        margin: -10px -10px -10px 0;
+        border-radius: 2px;
+        background: rgba(247, 242, 232, 0.12);
       }
 
       /* Compact alternatives on mobile */
@@ -321,7 +333,7 @@ const routingMachineStyle =  `
       }
 
       .leaflet-routing-alt:active {
-        background: #f1f5f9 !important;
+        background: #ded4c4 !important;
       }
 
       .leaflet-routing-alt span {
@@ -357,7 +369,7 @@ const routingMachineStyle =  `
     /* Small mobile - even more compact */
     @media (max-width: 480px) {
       .route-panel {
-        max-height: 60vh !important;
+        max-height: 62% !important;
       }
 
       .route-panel.collapsed {

@@ -1,5 +1,5 @@
 'use client'
-import { Circle, LayerGroup, LayersControl, MapContainer, Marker, Popup, TileLayer, useMap, ZoomControl } from 'react-leaflet'
+import { LayerGroup, LayersControl, MapContainer, TileLayer, ZoomControl } from 'react-leaflet'
 import 'leaflet/dist/leaflet.css'
 import L from 'leaflet'
 import { defaultIcon } from './_lib/icon';
@@ -42,7 +42,7 @@ const MapClient = () => {
       scrollWheelZoom={true}
       zoomControl={false}
       
-      className='mx-auto max-w-screen overflow-hidden min-h-100 relative z-1'
+      className='map-canvas'
     >
       <ZoomControl position='bottomright' />
       <TileLayer 

@@ -1,24 +1,28 @@
-import { Button } from '@/components/ui/button'
-import useLeafletStore from '@/store/leafletStore'
-import { HardDriveDownload } from 'lucide-react'
-import React from 'react'
+'use client'
 
-const LoadMoreButton = () => {
-  const loadMoreService = useLeafletStore(state=>state.updateServicesDetails)
-  const handleClick = async()=>{
+import useLeafletStore from '@/store/leafletStore'
+
+export default function LoadMoreButton() {
+  const loadMoreService = useLeafletStore((state) => state.updateServicesDetails)
+  const selectedService = useLeafletStore((state) => state.selectedService)
+  const canLoadMore = useLeafletStore((state) => state.canLoadMore)
+
+  async function handleClick() {
     try {
       await loadMoreService()
     } catch (error) {
-      console.warn("Unable to load more services. Please try again later.",error)
-      
+      console.warn('Unable to load more services. Please try again later.', error)
     }
-
-
   }
 
   return (
-    <Button variant={'outline'} className='font-mono hover:bg-gray-200 w-full sm:w-auto py-5 sm:py-2 px-3 text-base sm:text-sm h-auto sm:h-10'  onClick={handleClick}><HardDriveDownload className='my-auto' /> Load More</Button>
+    <button
+      className="app-button app-button--quiet map-load"
+      type="button"
+      onClick={handleClick}
+      disabled={!selectedService || !canLoadMore}
+    >
+      Load more
+    </button>
   )
 }
-
-export default LoadMoreButton
