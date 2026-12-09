@@ -15,6 +15,7 @@ const bareRoutes = [
   "/assistant",
   "/settings",
   "/notification",
+  "/terms&condition",
 ];
 
 function usesOwnChrome(pathname: string) {
