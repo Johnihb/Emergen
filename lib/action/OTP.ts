@@ -2,7 +2,6 @@
 import prisma from "../prisma";
 import { randomInt } from "node:crypto";
 import { Twilio } from "twilio";
-import { updateUser } from "./updateUser";
 import { validateTwilioCredentials } from "../twilio";
 
 export const sendOTPToUser = async (to:string,userId:string )=>{
@@ -37,6 +36,7 @@ export const sendOTPToUser = async (to:string,userId:string )=>{
       },
       select: {
         phoneNumber: true,
+        isVerified: true,
       },
     })
 
@@ -88,13 +88,18 @@ export const sendOTPToUser = async (to:string,userId:string )=>{
           // Don't send full user object for security
           userId: updatedUser.id,
         })
-    } catch (twilioError: any) {
+    } catch (twilioError: unknown) {
       console.error("Twilio error:", twilioError);
       
       // Rollback: Remove verification code if SMS fails
       await prisma.user.update({
         where: { id: userId },
-        data: { verificationCode: null },
+        data: {
+          verificationCode: null,
+          verificationCodesExpiresAt: null,
+          phoneNumber: user?.phoneNumber ?? null,
+          isVerified: user?.isVerified ?? false,
+        },
       });
 
       return(

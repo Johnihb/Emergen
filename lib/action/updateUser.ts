@@ -1,19 +1,17 @@
-
-export const updateUser = async ({data}:{data:{phone:string , username:string}}) => {
-
+export const updateUser = async ({ data }: { data: { phone: string; username: string } }) => {
   const response = await fetch('/api/update-user', {
     method: 'PATCH',
     body: JSON.stringify(data),
     headers: {
-      'Content-Type': 'application/json'
-    }
-  });
+      'Content-Type': 'application/json',
+    },
+  })
 
-  if(!response.ok) throw new Error('Failed to update user');
+  const result = await response.json().catch(() => null)
 
-  return response.json();
+  if (!response.ok) {
+    throw new Error(result?.message || 'Could not save your changes. Try again.')
+  }
 
+  return result
 }
-
-
-

@@ -1,6 +1,5 @@
-
-
 import Settings from '@/components/settings/Settings'
+import AppShell from '@/components/emergen/app-shell'
 import { auth } from '@/lib/auth'
 import { userStatus } from '@/lib/user'
 import { headers } from 'next/headers'
@@ -12,20 +11,19 @@ export interface User {
   email: string
   image: string
   createdAt: Date
-  [key:string]: any  
+  [key: string]: unknown
 }
 
-const page = async () => {
+export default async function SettingsPage() {
+  const session = await auth.api.getSession({ headers: await headers() })
 
-  const session = await auth.api.getSession({headers:await headers()})
-  
-  if(!session || !session?.user?.email){
+  if (!session || !session?.user?.email) {
     return redirect('/')
   }
-  
-  const user = await userStatus();
 
-  const userData:User = {
+  const user = await userStatus()
+
+  const userData: User = {
     ...user,
     phoneNumber: user?.phoneNumber || '',
     username: session?.user?.name || '',
@@ -35,8 +33,8 @@ const page = async () => {
   }
 
   return (
-    <Settings userData={userData}   />
+    <AppShell session={session}>
+      <Settings userData={userData} />
+    </AppShell>
   )
 }
-
-export default page
